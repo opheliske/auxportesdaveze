@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply font-lato font-light text-espresso bg-cream overflow-x-hidden; }
+  img  { @apply block max-w-full; }
+  a    { @apply text-inherit no-underline; }
+  button { @apply font-lato; }
+  input, select, textarea { @apply font-lato; }
+}
+
+@layer components {
+  /* Repeating diagonal stripe — can't be expressed cleanly in Tailwind utilities */
+  .stripe-blocked {
+    background-image: repeating-linear-gradient(
+      45deg, #F0F0F0, #F0F0F0 3px, #F8F8F8 3px, #F8F8F8 10px
+    );
+  }
+  .stripe-blocked-legend {
+    background-image: repeating-linear-gradient(
+      45deg, #DDD, #DDD 2px, #F5F5F5 2px, #F5F5F5 8px
+    );
+  }
+  .stripe-blocked-dot {
+    background-image: repeating-linear-gradient(
+      45deg, #DDD, #DDD 2px, #F5F5F5 2px, #F5F5F5 6px
+    );
+  }
+}

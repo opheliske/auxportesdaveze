@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Espace gestion — Aux Portes d'Avèze</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Italianno&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Lato', sans-serif; font-weight: 300; background: #F7F2EA; color: #3E312A; overflow-x: hidden; }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+    input, select, textarea { font-family: inherit; }
+
+    :root {
+      --cream: #FBF6ED; --cream-2: #F4ECDE; --cream-3: #F7F2EA;
+      --rose: #D7A9A9; --rose-dark: #B8848A; --rose-soft: #EAD0CF;
+      --sage: #A6B89F; --sage-dark: #7E9379;
+      --blue: #BCC9D4; --gold: #BC9968;
+      --text: #3E312A; --text-2: #6A584F;
+      --border: #E6DBC9;
+      --sidebar-w: 240px;
+      --status-pending: #F0C040; --status-pending-bg: #FEFAE8;
+      --status-confirmed: #7E9379; --status-confirmed-bg: #EEF4EC;
+      --status-refused: #C47070; --status-refused-bg: #FBEFEF;
+      --status-archived: #9AA4AE; --status-archived-bg: #F0F2F4;
+    }
+
+    /* ── LOGIN OVERLAY ── */
+    #loginOverlay {
+      position: fixed; inset: 0; z-index: 9000;
+      background: linear-gradient(135deg, #FBF6ED 0%, #EAD0CF 100%);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .login-card {
+      background: white; border: 1px solid var(--border);
+      border-radius: 8px; padding: 3.5rem; width: 100%; max-width: 420px;
+      position: relative; box-shadow: 0 20px 60px rgba(62,49,42,.12);
+    }
+    .login-card::before {
+      content: ''; position: absolute; inset: 8px;
+      border: 1px solid var(--rose-soft); border-radius: 4px; pointer-events: none;
+    }
+    .login-brand { text-align: center; margin-bottom: 2rem; }
+    .login-brand-main { font-family: 'Lato', sans-serif; font-weight: 700; font-size: .75rem; letter-spacing: .35em; text-transform: uppercase; color: var(--text-2); }
+    .login-brand-sub { font-family: 'Italianno', cursive; font-size: 2.5rem; color: var(--rose-dark); line-height: 1; }
+    .login-title { font-family: 'Cormorant Garamond', serif; font-size: 1.4rem; font-weight: 400; text-align: center; color: var(--text); margin-bottom: 2rem; }
+    .login-group { margin-bottom: 1.1rem; }
+    .login-group label { display: block; font-size: .68rem; letter-spacing: .2em; text-transform: uppercase; color: var(--text-2); margin-bottom: .5rem; }
+    .login-group input {
+      width: 100%; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: 2px;
+      font-size: .9rem; font-weight: 300; color: var(--text); outline: none; transition: border-color .2s;
+    }
+    .login-group input:focus { border-color: var(--rose-dark); box-shadow: 0 0 0 3px rgba(184,132,138,.1); }
+    .login-error { display: none; background: #FBEFEF; color: #C47070; border: 1px solid #F0C5C5; padding: .7rem 1rem; border-radius: 2px; font-size: .82rem; margin-bottom: 1rem; text-align: center; }
+    .login-btn {
+      width: 100%; background: var(--rose-dark); color: white; border: none;
+      padding: 1rem; font-size: .8rem; letter-spacing: .2em; text-transform: uppercase;
+      border-radius: 2px; transition: background .2s; margin-top: .5rem;
+    }
+    .login-btn:hover { background: #9e6d72; }
+    .login-hint { text-align: center; font-size: .75rem; color: var(--text-2); margin-top: 1.5rem; opacity: .7; }
+    .login-hint code { background: var(--cream-2); padding: .1rem .35rem; border-radius: 2px; font-family: monospace; }
+
+    /* ── APP SHELL ── */
+    #app { display: none; }
+    .app-layout { display: flex; min-height: 100vh; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: var(--sidebar-w); flex-shrink: 0; background: #261B16; color: white;
+      position: fixed; top: 0; left: 0; bottom: 0; display: flex; flex-direction: column;
+      z-index: 100; transition: width .3s;
+    }
+    .sidebar-logo { padding: 1.5rem 1.25rem 1rem; border-bottom: 1px solid rgba(255,255,255,.07); }
+    .sidebar-logo-main { font-family: 'Lato', sans-serif; font-weight: 700; font-size: .65rem; letter-spacing: .3em; text-transform: uppercase; color: rgba(255,255,255,.4); }
+    .sidebar-logo-sub { font-family: 'Italianno', cursive; font-size: 1.8rem; color: var(--rose-soft); line-height: 1.1; }
+    .sidebar-nav { flex: 1; padding: 1rem 0; overflow-y: auto; }
+    .sidebar-nav-item {
+      display: flex; align-items: center; gap: .9rem;
+      padding: .85rem 1.25rem; font-size: .82rem; font-weight: 400;
+      color: rgba(255,255,255,.55); transition: background .15s, color .15s;
+      cursor: pointer; border: none; background: none; width: 100%; text-align: left;
+      position: relative;
+    }
+    .sidebar-nav-item:hover { background: rgba(255,255,255,.06); color: rgba(255,255,255,.85); }
+    .sidebar-nav-item.active { background: rgba(215,169,169,.12); color: var(--rose-soft); }
+    .sidebar-nav-item svg { width: 18px; height: 18px; flex-shrink: 0; opacity: .8; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-badge {
+      background: #C47070; color: white; border-radius: 10px;
+      font-size: .65rem; font-weight: 700; padding: .15rem .5rem; margin-left: auto; min-width: 20px; text-align: center;
+    }
+    .nav-badge:empty { display: none; }
+    .sidebar-footer { padding: 1rem 1.25rem; border-top: 1px solid rgba(255,255,255,.07); }
+    .sidebar-user { display: flex; align-items: center; gap: .75rem; margin-bottom: .75rem; }
+    .sidebar-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--rose-dark); display: flex; align-items: center; justify-content: center; font-family: 'Cormorant Garamond', serif; font-size: 1rem; flex-shrink: 0; }
+    .sidebar-user-name { font-size: .82rem; color: rgba(255,255,255,.8); }
+    .sidebar-user-role { font-size: .68rem; color: rgba(255,255,255,.35); }
+    .logout-btn {
+      display: flex; align-items: center; gap: .6rem; font-size: .72rem;
+      color: rgba(255,255,255,.35); background: none; border: none;
+      padding: .4rem 0; transition: color .2s; letter-spacing: .1em; text-transform: uppercase;
+    }
+    .logout-btn:hover { color: rgba(255,255,255,.7); }
+
+    /* ── MAIN AREA ── */
+    .main { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+    .topbar {
+      background: white; border-bottom: 1px solid var(--border);
+      padding: 0 2rem; height: 64px; display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 50;
+    }
+    .topbar-left { display: flex; flex-direction: column; }
+    .topbar-greeting { font-family: 'Cormorant Garamond', serif; font-size: 1.25rem; font-weight: 400; color: var(--text); }
+    .topbar-subtitle { font-size: .72rem; color: var(--text-2); margin-top: .05rem; }
+    .topbar-right { display: flex; align-items: center; gap: 1rem; }
+    .topbar-btn {
+      background: var(--cream-2); border: 1px solid var(--border); color: var(--text-2);
+      padding: .5rem 1rem; border-radius: 2px; font-size: .75rem; letter-spacing: .1em;
+      text-transform: uppercase; transition: background .15s;
+    }
+    .topbar-btn:hover { background: var(--border); }
+    .pending-chip {
+      background: var(--status-pending-bg); border: 1px solid var(--status-pending);
+      color: #8A7020; padding: .4rem .9rem; border-radius: 20px;
+      font-size: .75rem; font-weight: 700;
+    }
+    .page-content { padding: 2rem; flex: 1; }
+
+    /* ── PAGES ── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── KPI GRID ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; margin-bottom: 2rem; }
+    .kpi-card {
+      background: white; border: 1px solid var(--border); border-radius: 4px;
+      padding: 1.5rem; position: relative; overflow: hidden;
+    }
+    .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+    .kpi-card.rose::before { background: var(--rose-dark); }
+    .kpi-card.sage::before { background: var(--sage-dark); }
+    .kpi-card.gold::before { background: var(--gold); }
+    .kpi-card.blue::before { background: var(--blue); }
+    .kpi-label { font-size: .68rem; letter-spacing: .18em; text-transform: uppercase; color: var(--text-2); margin-bottom: .75rem; }
+    .kpi-value { font-family: 'Cormorant Garamond', serif; font-size: 2.5rem; font-weight: 400; color: var(--text); line-height: 1; }
+    .kpi-sub { font-size: .72rem; color: var(--text-2); margin-top: .4rem; }
+
+    /* ── PANELS ── */
+    .panels-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    .panel { background: white; border: 1px solid var(--border); border-radius: 4px; }
+    .panel-header {
+      padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .panel-title { font-family: 'Cormorant Garamond', serif; font-size: 1.1rem; font-weight: 500; color: var(--text); }
+    .panel-action { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--rose-dark); background: none; border: none; padding: 0; }
+    .panel-action:hover { text-decoration: underline; }
+    .panel-body { padding: 1rem 1.5rem; }
+
+    /* ── MINI RESERVATION CARD ── */
+    .mini-res {
+      display: flex; align-items: center; gap: 1rem;
+      padding: .85rem 0; border-bottom: 1px solid var(--border); cursor: pointer;
+    }
+    .mini-res:last-child { border-bottom: none; }
+    .mini-avatar {
+      width: 38px; height: 38px; border-radius: 50%; background: var(--rose-soft);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Cormorant Garamond', serif; font-size: 1.1rem; color: var(--rose-dark); flex-shrink: 0;
+    }
+    .mini-res-name { font-size: .88rem; font-weight: 400; color: var(--text); }
+    .mini-res-detail { font-size: .75rem; color: var(--text-2); margin-top: .1rem; }
+    .status-pill {
+      margin-left: auto; flex-shrink: 0; font-size: .65rem; font-weight: 700;
+      letter-spacing: .1em; text-transform: uppercase; padding: .3rem .7rem; border-radius: 10px;
+    }
+    .pill-pending { background: var(--status-pending-bg); color: #7A6010; border: 1px solid var(--status-pending); }
+    .pill-confirmed { background: var(--status-confirmed-bg); color: var(--sage-dark); border: 1px solid var(--sage); }
+    .pill-refused { background: var(--status-refused-bg); color: var(--status-refused); border: 1px solid #E5AEAE; }
+    .pill-archived { background: var(--status-archived-bg); color: var(--status-archived); border: 1px solid #CBD2D9; }
+
+    /* ── ARRIVAL TICKET ── */
+    .arrival-list { display: flex; flex-direction: column; gap: .75rem; }
+    .arrival-ticket {
+      display: flex; align-items: center; gap: 1rem;
+      background: var(--cream); border: 1px solid var(--border); border-radius: 4px; padding: .85rem 1rem;
+    }
+    .arrival-date-block {
+      background: var(--rose-dark); color: white; border-radius: 3px;
+      padding: .4rem .6rem; text-align: center; flex-shrink: 0; min-width: 44px;
+    }
+    .arrival-day { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; line-height: 1; }
+    .arrival-month { font-size: .6rem; letter-spacing: .15em; text-transform: uppercase; opacity: .8; }
+    .arrival-info { flex: 1; min-width: 0; }
+    .arrival-name { font-size: .88rem; font-weight: 400; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .arrival-room { font-size: .72rem; color: var(--text-2); }
+
+    /* ── DEMANDES PAGE ── */
+    .filter-bar { display: flex; align-items: center; gap: .6rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .filter-pill {
+      display: flex; align-items: center; gap: .4rem; padding: .5rem 1rem;
+      border-radius: 20px; font-size: .75rem; font-weight: 400; letter-spacing: .08em;
+      background: white; border: 1px solid var(--border); color: var(--text-2);
+      cursor: pointer; transition: all .15s;
+    }
+    .filter-pill.active { background: var(--rose-dark); border-color: var(--rose-dark); color: white; }
+    .filter-pill .pill-count { font-size: .65rem; opacity: .8; }
+    .filter-search {
+      margin-left: auto; padding: .5rem 1rem; border: 1px solid var(--border); border-radius: 20px;
+      font-size: .82rem; font-weight: 300; color: var(--text); outline: none;
+      background: white; width: 200px; transition: border-color .2s;
+    }
+    .filter-search:focus { border-color: var(--rose-dark); }
+    .res-cards { display: flex; flex-direction: column; gap: 1rem; }
+    .res-card {
+      background: white; border: 1px solid var(--border); border-radius: 4px; padding: 1.5rem;
+      display: grid; grid-template-columns: auto 1fr auto; gap: 1rem; align-items: start;
+      cursor: pointer; transition: box-shadow .2s;
+    }
+    .res-card:hover { box-shadow: 0 4px 18px rgba(62,49,42,.08); }
+    .res-avatar {
+      width: 44px; height: 44px; border-radius: 50%; background: var(--rose-soft);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Cormorant Garamond', serif; font-size: 1.25rem; color: var(--rose-dark); flex-shrink: 0;
+    }
+    .res-main-info .res-name { font-size: .95rem; font-weight: 400; color: var(--text); margin-bottom: .25rem; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+    .res-meta { font-size: .78rem; color: var(--text-2); line-height: 1.7; }
+    .res-msg { font-size: .82rem; font-style: italic; color: var(--text-2); margin-top: .5rem; border-left: 2px solid var(--rose-soft); padding-left: .75rem; }
+    .res-actions { display: flex; flex-direction: column; gap: .5rem; align-items: flex-end; flex-shrink: 0; }
+    .action-btn {
+      padding: .4rem .9rem; border-radius: 2px; font-size: .7rem; font-weight: 400;
+      letter-spacing: .1em; text-transform: uppercase; border: 1px solid transparent; transition: all .15s;
+    }
+    .action-btn.accept { background: var(--status-confirmed-bg); color: var(--sage-dark); border-color: var(--sage); }
+    .action-btn.accept:hover { background: var(--sage-dark); color: white; }
+    .action-btn.refuse { background: var(--status-refused-bg); color: var(--status-refused); border-color: #E5AEAE; }
+    .action-btn.refuse:hover { background: var(--status-refused); color: white; }
+    .action-btn.view { background: var(--cream-2); color: var(--text-2); border-color: var(--border); }
+    .action-btn.view:hover { background: var(--border); }
+    .action-btn.archive { background: var(--status-archived-bg); color: var(--status-archived); border-color: #CBD2D9; }
+    .action-btn.archive:hover { background: var(--status-archived); color: white; }
+    .action-btn.reopen { background: var(--status-pending-bg); color: #7A6010; border-color: var(--status-pending); }
+    .action-btn.reopen:hover { background: var(--status-pending); color: #3A2A00; }
+    .action-btn.delete { background: #FBEFEF; color: #C47070; border-color: #E5AEAE; }
+    .action-btn.delete:hover { background: #C47070; color: white; }
+    .empty-state { text-align: center; padding: 4rem 2rem; color: var(--text-2); }
+    .empty-state-icon { font-size: 3rem; margin-bottom: 1rem; opacity: .3; }
+    .empty-state p { font-family: 'Cormorant Garamond', serif; font-size: 1.2rem; font-style: italic; }
+
+    /* ── CALENDRIER PAGE ── */
+    .cal-toolbar {
+      display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;
+    }
+    .cal-nav-btn {
+      background: white; border: 1px solid var(--border); border-radius: 2px;
+      padding: .5rem .9rem; font-size: 1rem; color: var(--text-2); transition: background .15s;
+    }
+    .cal-nav-btn:hover { background: var(--cream-2); }
+    .cal-month-title { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 400; color: var(--text); min-width: 200px; text-align: center; }
+    .cal-today-btn { background: var(--cream-2); border: 1px solid var(--border); border-radius: 2px; padding: .45rem .9rem; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); transition: background .15s; }
+    .cal-today-btn:hover { background: var(--border); }
+    .room-tabs { display: flex; gap: .5rem; margin-bottom: 1.5rem; }
+    .room-tab {
+      padding: .5rem 1.1rem; border-radius: 20px; font-size: .75rem; font-weight: 400;
+      background: white; border: 1px solid var(--border); color: var(--text-2);
+      cursor: pointer; transition: all .15s;
+    }
+    .room-tab.active { background: var(--rose-dark); border-color: var(--rose-dark); color: white; }
+    .cal-legend { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: .4rem; font-size: .72rem; color: var(--text-2); }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+    .legend-free { background: white; border: 1px solid var(--border); }
+    .legend-pending { background: #F5E6A3; border: 1px solid #D4BE50; }
+    .legend-confirmed { background: var(--rose-soft); border: 1px solid var(--rose-dark); }
+    .legend-blocked {
+      background: repeating-linear-gradient(45deg, #DDD, #DDD 2px, #F5F5F5 2px, #F5F5F5 8px);
+      border: 1px solid #CCC;
+    }
+    .cal-grid-wrap { background: white; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+    .cal-headers { display: grid; grid-template-columns: repeat(7, 1fr); background: var(--cream-2); border-bottom: 1px solid var(--border); }
+    .cal-header-cell { padding: .6rem; text-align: center; font-size: .65rem; letter-spacing: .18em; text-transform: uppercase; color: var(--text-2); font-weight: 700; }
+    .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); }
+    .cal-day {
+      min-height: 80px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      padding: .4rem; cursor: pointer; transition: background .15s; position: relative;
+    }
+    .cal-day:hover { background: var(--cream); }
+    .cal-day.other-month { opacity: .35; background: var(--cream-2); cursor: default; }
+    .cal-day.other-month:hover { background: var(--cream-2); }
+    .cal-day.today .cal-day-num {
+      background: var(--rose-dark); color: white; border-radius: 50%;
+      width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: 700;
+    }
+    .cal-day-num { font-size: .82rem; font-weight: 400; color: var(--text); margin-bottom: .3rem; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+    .cal-day-dots { display: flex; gap: 2px; flex-wrap: wrap; }
+    .cal-dot { width: 8px; height: 8px; border-radius: 2px; }
+    .cal-dot.glycine-pending { background: #F5E6A3; border: 1px solid #D4BE50; }
+    .cal-dot.glycine-confirmed { background: var(--rose-soft); border: 1px solid var(--rose-dark); }
+    .cal-dot.capucine-pending { background: #F5E6A3; border: 1px solid #D4BE50; }
+    .cal-dot.capucine-confirmed { background: #BFD4BC; border: 1px solid var(--sage-dark); }
+    .cal-dot.iris-pending { background: #F5E6A3; border: 1px solid #D4BE50; }
+    .cal-dot.iris-confirmed { background: var(--blue); border: 1px solid #8AA4B4; }
+    .cal-dot.blocked { background: repeating-linear-gradient(45deg,#DDD,#DDD 2px,#F5F5F5 2px,#F5F5F5 6px); border: 1px solid #CCC; }
+    .cal-label { font-size: .6rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: .15rem; line-height: 1.3; }
+    .cal-day.day-blocked { background: repeating-linear-gradient(45deg, #F0F0F0, #F0F0F0 3px, #F8F8F8 3px, #F8F8F8 10px); }
+    .cal-day.day-pending { background: #FEFAE8; }
+    .cal-day.day-confirmed { background: #FEF8F8; }
+
+    /* ── TARIFS PAGE ── */
+    .tarifs-page-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; margin-bottom: 2rem; }
+    .tarif-edit-card { background: white; border: 1px solid var(--border); border-radius: 4px; padding: 1.5rem; position: relative; }
+    .tarif-edit-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 4px 4px 0 0; }
+    .tarif-edit-card.glycine::before { background: var(--rose-dark); }
+    .tarif-edit-card.capucine::before { background: var(--sage-dark); }
+    .tarif-edit-card.iris::before { background: var(--blue); }
+    .tarif-edit-name { font-family: 'Cormorant Garamond', serif; font-size: 1.25rem; font-weight: 500; color: var(--text); margin-bottom: 1rem; }
+    .tarif-field-row { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .9rem; }
+    .tarif-field-label { font-size: .65rem; letter-spacing: .18em; text-transform: uppercase; color: var(--text-2); }
+    .tarif-field-input { padding: .6rem .85rem; border: 1px solid var(--border); border-radius: 2px; font-size: .95rem; color: var(--text); outline: none; transition: border-color .2s; width: 100%; }
+    .tarif-field-input:focus { border-color: var(--rose-dark); }
+
+    .section-block { background: white; border: 1px solid var(--border); border-radius: 4px; padding: 1.5rem; margin-bottom: 1.25rem; }
+    .section-block-title { font-family: 'Cormorant Garamond', serif; font-size: 1.1rem; font-weight: 500; color: var(--text); margin-bottom: 1.25rem; padding-bottom: .75rem; border-bottom: 1px solid var(--border); }
+    .seasons-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .season-card { background: var(--cream); border: 1px solid var(--border); border-radius: 3px; padding: 1rem; }
+    .season-name { font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); margin-bottom: .75rem; }
+
+
+    .rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+    .save-bar {
+      position: fixed; bottom: 0; left: var(--sidebar-w); right: 0;
+      background: var(--text); color: white;
+      padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between;
+      z-index: 200; transform: translateY(100%); transition: transform .3s;
+    }
+    .save-bar.visible { transform: translateY(0); }
+    .save-bar-msg { font-size: .85rem; }
+    .save-bar-btn { background: white; color: var(--text); border: none; padding: .6rem 1.5rem; border-radius: 2px; font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; transition: background .15s; }
+    .save-bar-btn:hover { background: var(--cream-2); }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(30,18,10,.45); z-index: 500;
+      display: flex; align-items: center; justify-content: center; padding: 2rem;
+      opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal {
+      background: white; border-radius: 6px; padding: 2.5rem; width: 100%; max-width: 580px;
+      max-height: 90vh; overflow-y: auto; position: relative;
+      transform: scale(.96); transition: transform .2s;
+    }
+    .modal-overlay.open .modal { transform: scale(1); }
+    .modal-close {
+      position: absolute; top: 1rem; right: 1rem;
+      background: none; border: none; font-size: 1.5rem; color: var(--text-2);
+      width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+      border-radius: 50%; transition: background .15s;
+    }
+    .modal-close:hover { background: var(--cream-2); }
+    .modal-title { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 500; color: var(--text); margin-bottom: 1.5rem; padding-right: 2rem; }
+    .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .modal-field { }
+    .modal-field.full { grid-column: 1 / -1; }
+    .modal-field label { display: block; font-size: .65rem; letter-spacing: .18em; text-transform: uppercase; color: var(--text-2); margin-bottom: .3rem; }
+    .modal-field-val { font-size: .9rem; color: var(--text); }
+    .modal-msg { background: var(--cream); border-left: 3px solid var(--rose-soft); padding: .75rem 1rem; font-size: .85rem; font-style: italic; color: var(--text-2); border-radius: 0 3px 3px 0; }
+    .modal-actions { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+
+    /* ── CAL DAY MODAL ── */
+    .cal-modal-day { font-family: 'Cormorant Garamond', serif; font-size: 1.2rem; color: var(--text-2); margin-bottom: 1.25rem; }
+    .cal-room-row { display: flex; align-items: center; justify-content: space-between; padding: .85rem 0; border-bottom: 1px solid var(--border); gap: 1rem; }
+    .cal-room-row:last-child { border-bottom: none; }
+    .cal-room-name { font-size: .88rem; font-weight: 400; color: var(--text); }
+    .cal-room-status { font-size: .78rem; color: var(--text-2); }
+    .cal-block-btn { padding: .4rem .9rem; border-radius: 2px; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; border: 1px solid var(--border); background: var(--cream-2); color: var(--text-2); transition: all .15s; }
+    .cal-block-btn:hover { border-color: var(--text); background: var(--text); color: white; }
+    .cal-block-btn.unblock { border-color: #C47070; color: #C47070; background: #FBEFEF; }
+    .cal-block-btn.unblock:hover { background: #C47070; color: white; }
+
+    /* ── TOAST ── */
+    #toastContainer { position: fixed; top: 1.5rem; right: 1.5rem; z-index: 9999; display: flex; flex-direction: column; gap: .6rem; pointer-events: none; }
+    .toast {
+      background: var(--text); color: white; padding: .85rem 1.25rem;
+      border-radius: 4px; font-size: .82rem; box-shadow: 0 6px 20px rgba(0,0,0,.2);
+      opacity: 0; transform: translateX(20px); transition: all .25s;
+      pointer-events: all; display: flex; align-items: center; gap: .6rem; max-width: 320px;
+    }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast.success { background: var(--sage-dark); }
+    .toast.error { background: #C47070; }
+    .toast.info { background: #6A8FB0; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 980px) {
+      :root { --sidebar-w: 64px; }
+      .sidebar-logo-main, .sidebar-logo-sub, .sidebar-nav-item span, .sidebar-user-name, .sidebar-user-role, .logout-btn span { display: none; }
+      .sidebar-nav-item { justify-content: center; padding: 1rem; }
+      .sidebar-logo { padding: 1rem; display: flex; align-items: center; justify-content: center; }
+      .sidebar-footer { padding: .75rem; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+      .sidebar-user { justify-content: center; }
+      .nav-badge { position: absolute; top: .4rem; right: .4rem; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .panels-row { grid-template-columns: 1fr; }
+      .tarifs-page-grid { grid-template-columns: 1fr; }
+      .seasons-grid { grid-template-columns: 1fr; }
+      .save-bar { left: var(--sidebar-w); }
+    }
+    @media (max-width: 520px) {
+      .main { margin-left: var(--sidebar-w); }
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .topbar { padding: 0 1rem; }
+      .page-content { padding: 1rem; }
+      .res-card { grid-template-columns: auto 1fr; }
+      .res-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+      .rules-grid { grid-template-columns: 1fr; }
+      .modal-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── LOGIN OVERLAY ── -->
+<div id="loginOverlay" role="dialog" aria-modal="true" aria-label="Connexion à l'espace gestion">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="login-brand-main">Aux Portes</div>
+      <div class="login-brand-sub">d'Avèze</div>
+    </div>
+    <h1 class="login-title">Espace de gestion</h1>
+    <div class="login-error" id="loginError" role="alert">Identifiants incorrects. Réessayez.</div>
+    <div class="login-group">
+      <label for="loginUser">Identifiant</label>
+      <input type="text" id="loginUser" autocomplete="username">
+    </div>
+    <div class="login-group">
+      <label for="loginPass">Mot de passe</label>
+      <input type="password" id="loginPass" autocomplete="current-password">
+    </div>
+    <button class="login-btn" id="loginBtn">Se connecter</button>
+    <p class="login-hint">Contactez Florence &amp; Xavier pour accéder à cet espace.</p>
+  </div>
+</div>
+
+<!-- ── LOADING ── -->
+<div id="loadingOverlay" style="display:none;position:fixed;inset:0;z-index:8000;background:rgba(251,246,237,.92);align-items:center;justify-content:center;flex-direction:column;gap:1rem">
+  <div style="width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--rose-dark);border-radius:50%;animation:spin .8s linear infinite"></div>
+  <div style="font-size:.8rem;letter-spacing:.15em;color:var(--text-2)">Chargement…</div>
+</div>
+<style>@keyframes spin { to { transform:rotate(360deg); } }</style>
+
+<!-- ── APP ── -->
+<div id="app">
+  <div class="app-layout">
+
+    <!-- SIDEBAR -->
+    <nav class="sidebar" aria-label="Navigation de l'administration">
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-main">Aux Portes</div>
+        <div class="sidebar-logo-sub">d'Avèze</div>
+      </div>
+      <div class="sidebar-nav">
+        <button class="sidebar-nav-item active" data-page="dashboard" onclick="navigate('dashboard')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span>Tableau de bord</span>
+        </button>
+        <button class="sidebar-nav-item" data-page="demandes" onclick="navigate('demandes')">
+          <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          <span>Demandes</span>
+          <span class="nav-badge" id="pendingBadge"></span>
+        </button>
+        <button class="sidebar-nav-item" data-page="calendrier" onclick="navigate('calendrier')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Calendrier</span>
+        </button>
+        <button class="sidebar-nav-item" data-page="tarifs" onclick="navigate('tarifs')">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          <span>Tarifs &amp; options</span>
+        </button>
+      </div>
+      <div class="sidebar-footer">
+        <div class="sidebar-user">
+          <div class="sidebar-avatar">F</div>
+          <div>
+            <div class="sidebar-user-name">Florence</div>
+            <div class="sidebar-user-role">Propriétaire</div>
+          </div>
+        </div>
+        <button class="logout-btn" onclick="logout()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Déconnexion</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- MAIN -->
+    <div class="main">
+      <!-- TOPBAR -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-greeting">Bonjour, Florence ✿</div>
+          <div class="topbar-subtitle" id="topbarDate"></div>
+        </div>
+        <div class="topbar-right">
+          <a href="index.html" target="_blank" class="topbar-btn">Voir le site →</a>
+          <div class="pending-chip" id="topPendingChip"></div>
+        </div>
+      </header>
+
+      <main class="page-content">
+
+        <!-- ── PAGE DASHBOARD ── -->
+        <div id="page-dashboard" class="page active">
+          <div class="kpi-grid" id="kpiGrid"></div>
+          <div class="panels-row">
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">Dernières demandes</div>
+                <button class="panel-action" onclick="navigate('demandes')">Voir toutes →</button>
+              </div>
+              <div class="panel-body" id="recentPanel"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">Prochaines arrivées</div>
+              </div>
+              <div class="panel-body" id="arrivalsPanel"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── PAGE DEMANDES ── -->
+        <div id="page-demandes" class="page">
+          <div class="filter-bar" id="filterBar">
+            <button class="filter-pill active" data-filter="pending" onclick="setFilter('pending')">En attente <span class="pill-count" id="fc-pending"></span></button>
+            <button class="filter-pill" data-filter="confirmed" onclick="setFilter('confirmed')">Confirmées <span class="pill-count" id="fc-confirmed"></span></button>
+            <button class="filter-pill" data-filter="refused" onclick="setFilter('refused')">Refusées <span class="pill-count" id="fc-refused"></span></button>
+            <button class="filter-pill" data-filter="archived" onclick="setFilter('archived')">Archivées <span class="pill-count" id="fc-archived"></span></button>
+            <button class="filter-pill" data-filter="all" onclick="setFilter('all')">Toutes <span class="pill-count" id="fc-all"></span></button>
+            <input type="search" class="filter-search" id="searchInput" placeholder="Rechercher…" oninput="renderDemandes()">
+          </div>
+          <div class="res-cards" id="resCards"></div>
+        </div>
+
+        <!-- ── PAGE CALENDRIER ── -->
+        <div id="page-calendrier" class="page">
+          <div class="cal-toolbar">
+            <button class="cal-nav-btn" onclick="changeMonth(-1)" aria-label="Mois précédent">‹</button>
+            <div class="cal-month-title" id="calMonthTitle"></div>
+            <button class="cal-nav-btn" onclick="changeMonth(1)" aria-label="Mois suivant">›</button>
+            <button class="cal-today-btn" onclick="goToday()">Aujourd'hui</button>
+          </div>
+          <div class="room-tabs">
+            <button class="room-tab active" data-room="all" onclick="setCalRoom('all')">Vue globale</button>
+            <button class="room-tab" data-room="glycine" onclick="setCalRoom('glycine')">Glycine</button>
+            <button class="room-tab" data-room="capucine" onclick="setCalRoom('capucine')">Capucine</button>
+            <button class="room-tab" data-room="iris" onclick="setCalRoom('iris')">Iris</button>
+          </div>
+          <div class="cal-legend">
+            <div class="legend-item"><div class="legend-dot legend-free"></div> Libre</div>
+            <div class="legend-item"><div class="legend-dot legend-pending"></div> En attente</div>
+            <div class="legend-item"><div class="legend-dot legend-confirmed"></div> Réservé</div>
+            <div class="legend-item"><div class="legend-dot legend-blocked"></div> Bloqué</div>
+          </div>
+          <div class="cal-grid-wrap">
+            <div class="cal-headers">
+              <div class="cal-header-cell">Lun</div>
+              <div class="cal-header-cell">Mar</div>
+              <div class="cal-header-cell">Mer</div>
+              <div class="cal-header-cell">Jeu</div>
+              <div class="cal-header-cell">Ven</div>
+              <div class="cal-header-cell">Sam</div>
+              <div class="cal-header-cell">Dim</div>
+            </div>
+            <div class="cal-days" id="calDays"></div>
+          </div>
+        </div>
+
+        <!-- ── PAGE TARIFS ── -->
+        <div id="page-tarifs" class="page">
+          <div class="tarifs-page-grid" id="tarifCards"></div>
+
+          <div class="section-block">
+            <div class="section-block-title">Saisons &amp; coefficients</div>
+            <div class="seasons-grid" id="seasonsGrid"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-block-title">Règles de séjour</div>
+            <div class="rules-grid" id="rulesGrid"></div>
+          </div>
+
+          <div style="height:80px"></div>
+        </div>
+
+      </main>
+    </div><!-- end .main -->
+  </div>
+</div><!-- end #app -->
+
+<!-- ── MODAL RESERVATION ── -->
+<div class="modal-overlay" id="resModal" role="dialog" aria-modal="true" aria-labelledby="resModalTitle">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('resModal')" aria-label="Fermer">×</button>
+    <div class="modal-title" id="resModalTitle">Détail de la demande</div>
+    <div id="resModalContent"></div>
+    <div class="modal-actions" id="resModalActions"></div>
+  </div>
+</div>
+
+<!-- ── MODAL CALENDRIER DAY ── -->
+<div class="modal-overlay" id="calModal" role="dialog" aria-modal="true" aria-labelledby="calModalTitle">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('calModal')" aria-label="Fermer">×</button>
+    <div class="modal-title" id="calModalTitle">Gérer cette date</div>
+    <div id="calModalContent"></div>
+  </div>
+</div>
+
+<!-- ── SAVE BAR ── -->
+<div class="save-bar" id="saveBar">
+  <div class="save-bar-msg">✦ Modifications non enregistrées</div>
+  <button class="save-bar-btn" onclick="savePricingPage()">Enregistrer</button>
+</div>
+
+<!-- ── TOAST CONTAINER ── -->
+<div id="toastContainer" aria-live="polite"></div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   UTILS
+══════════════════════════════════════════════════ */
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+    .replace(/'/g,'&#039;');
+}
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString('fr-FR', { day:'numeric', month:'long', year:'numeric' });
+}
+function fmtShortDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString('fr-FR', { day:'numeric', month:'short' });
+}
+function fmtDateTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('fr-FR', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+function initial(firstName, lastName) {
+  return ((firstName||'')[0]||(lastName||'')[0]||'?').toUpperCase();
+}
+function getRoomId(roomStr) {
+  const s = String(roomStr).toLowerCase();
+  if (s.includes('glycine')) return 'glycine';
+  if (s.includes('capucine')) return 'capucine';
+  if (s.includes('iris')) return 'iris';
+  return null;
+}
+function getRoomIds(res) {
+  if (Array.isArray(res.rooms) && res.rooms.length) return res.rooms.map(r => r.id).filter(Boolean);
+  const id = getRoomId(res.room);
+  return id ? [id] : [];
+}
+function getRoomLabel(res) {
+  if (Array.isArray(res.rooms) && res.rooms.length) return res.rooms.map(r => r.label).join(', ');
+  return res.room ? res.room.split('(')[0].trim() : '—';
+}
+function pillClass(status) {
+  const map = { pending:'pill-pending', confirmed:'pill-confirmed', refused:'pill-refused', archived:'pill-archived' };
+  return map[status] || 'pill-archived';
+}
+function pillLabel(status) {
+  const map = { pending:'En attente', confirmed:'Confirmée', refused:'Refusée', archived:'Archivée' };
+  return map[status] || status;
+}
+
+/* ══════════════════════════════════════════════════
+   SUPABASE
+══════════════════════════════════════════════════ */
+const _sb = window.supabase.createClient(
+  'https://rjyfrevyokohodqubsrk.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqeWZyZXZ5b2tvaG9kcXVic3JrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg1MjYxNjgsImV4cCI6MjA5NDEwMjE2OH0.w8olzc3_Wru4d28tFmgg-oLIh7ObSryg_WDkfkcLGkE'
+);
+
+/* ══════════════════════════════════════════════════
+   DATA LAYER
+══════════════════════════════════════════════════ */
+const ROOMS_CONFIG = {
+  glycine:  { label:'Chambre Glycine',  weekday:70, weekend:80 },
+  capucine: { label:'Chambre Capucine', weekday:80, weekend:95 },
+  iris:     { label:'Chambre Iris',     weekday:70, weekend:80 }
+};
+const DEFAULT_SEASONS = [
+  { id:'low',  name:'Basse saison',    dates:'Nov — Mar', modifier:1.0 },
+  { id:'mid',  name:'Moyenne saison',  dates:'Avr — Juin · Sep — Oct', modifier:1.1 },
+  { id:'high', name:'Haute saison',    dates:'Juil — Août', modifier:1.25 }
+];
+const DEFAULT_RULES = { minNights:2, checkin:'16:00', checkout:'11:00', taxStay:1.50 };
+
+let _reservations = [];
+let _pricing = { glycine:{weekday:70,weekend:80}, capucine:{weekday:80,weekend:95}, iris:{weekday:70,weekend:80} };
+let _blocked = {};
+let _seasons = DEFAULT_SEASONS;
+let _rules = DEFAULT_RULES;
+
+function resFromDB(r) {
+  return { id:r.id, status:r.status, createdAt:r.created_at, firstName:r.first_name, lastName:r.last_name,
+    email:r.email, phone:r.phone||'', checkin:r.checkin, nights:r.nights, guests:r.guests,
+    rooms:r.rooms||[], room:r.room, totalEstimate:r.total_estimate, message:r.message||'' };
+}
+function resToDB(r) {
+  return { id:r.id, status:r.status, created_at:r.createdAt, first_name:r.firstName, last_name:r.lastName,
+    email:r.email, phone:r.phone||'', checkin:r.checkin, nights:r.nights, guests:r.guests,
+    rooms:r.rooms||[], room:r.room, total_estimate:r.totalEstimate||0, message:r.message||'' };
+}
+
+async function loadAllData() {
+  const [r, p, b, s] = await Promise.all([
+    _sb.from('reservations').select('*').order('created_at', { ascending:false }),
+    _sb.from('pricing').select('*'),
+    _sb.from('blocked_dates').select('*'),
+    _sb.from('settings').select('*')
+  ]);
+  if (!r.error) _reservations = (r.data||[]).map(resFromDB);
+  if (!p.error) (p.data||[]).forEach(row => { _pricing[row.room_id] = { weekday:row.weekday, weekend:row.weekend }; });
+  if (!b.error) { _blocked = {}; (b.data||[]).forEach(row => { _blocked[row.date+'|'+row.room_id] = { type:'blocked', note:row.note||'' }; }); }
+  if (!s.error && s.data) {
+    const sr = s.data.find(x => x.key === 'seasons');
+    const rr = s.data.find(x => x.key === 'rules');
+    if (sr) _seasons = sr.value;
+    if (rr) _rules = rr.value;
+  }
+}
+
+function loadReservations() { return _reservations; }
+function loadBlocked()      { return _blocked; }
+function loadPricing()      { return _pricing; }
+
+function loadSeasons() { return _seasons; }
+async function saveSeasons(d) { _seasons = d; await _sb.from('settings').upsert({ key:'seasons', value:d }); }
+function loadRules()   { return _rules; }
+async function saveRules(d)   { _rules = d;   await _sb.from('settings').upsert({ key:'rules',   value:d }); }
+
+/* ══════════════════════════════════════════════════
+   AUTH
+══════════════════════════════════════════════════ */
+function checkAuth() {
+  if (sessionStorage.getItem('apa_auth')) showApp();
+}
+function login() {
+  const user = document.getElementById('loginUser').value.trim().toLowerCase();
+  const pass = document.getElementById('loginPass').value;
+  const err = document.getElementById('loginError');
+  if (user === 'florence&xavier' && pass === 'Roxie@1970!') {
+    sessionStorage.setItem('apa_auth', '1');
+    err.style.display = 'none';
+    showApp();
+  } else {
+    err.style.display = 'block';
+  }
+}
+function logout() {
+  sessionStorage.removeItem('apa_auth');
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('loginOverlay').style.display = 'flex';
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+}
+async function showApp() {
+  document.getElementById('loginOverlay').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('loadingOverlay').style.display = 'flex';
+  await loadAllData();
+  document.getElementById('loadingOverlay').style.display = 'none';
+  initApp();
+}
+
+/* ══════════════════════════════════════════════════
+   APP INIT
+══════════════════════════════════════════════════ */
+let currentPage = 'dashboard';
+let currentFilter = 'pending';
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+let calRoom = 'all';
+let pricingDirty = false;
+
+function initApp() {
+  const now = new Date();
+  document.getElementById('topbarDate').textContent = now.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  updateBadge();
+  renderDashboard();
+}
+
+function navigate(page) {
+  currentPage = page;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.querySelectorAll('.sidebar-nav-item').forEach(b => {
+    b.classList.toggle('active', b.dataset.page === page);
+  });
+  if (page === 'dashboard') renderDashboard();
+  if (page === 'demandes') renderDemandes();
+  if (page === 'calendrier') renderCalendar();
+  if (page === 'tarifs') renderTarifs();
+}
+
+function updateBadge() {
+  const count = loadReservations().filter(r => r.status === 'pending').length;
+  const badge = document.getElementById('pendingBadge');
+  badge.textContent = count > 0 ? count : '';
+  const chip = document.getElementById('topPendingChip');
+  chip.textContent = count > 0 ? count + ' demande' + (count > 1 ? 's' : '') + ' en attente' : '';
+  chip.style.display = count > 0 ? '' : 'none';
+}
+
+/* ══════════════════════════════════════════════════
+   DASHBOARD
+══════════════════════════════════════════════════ */
+function getCheckinDate(res) { return res.checkin || ''; }
+
+function calcOccupancy() {
+  const now = new Date();
+  const year = now.getFullYear(), month = now.getMonth();
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const reservations = loadReservations().filter(r => r.status === 'confirmed');
+  const slots = new Set();
+  reservations.forEach(res => {
+    const roomIds = getRoomIds(res);
+    if (!roomIds.length) return;
+    const start = new Date(res.checkin + 'T12:00:00');
+    for (let i = 0; i < res.nights; i++) {
+      const d = new Date(start); d.setDate(d.getDate() + i);
+      if (d.getFullYear() === year && d.getMonth() === month) {
+        const key = d.toISOString().split('T')[0];
+        roomIds.forEach(id => slots.add(key + '|' + id));
+      }
+    }
+  });
+  return Math.round((slots.size / (daysInMonth * 3)) * 100);
+}
+
+function calcRevenue() {
+  const now = new Date();
+  const year = now.getFullYear(), month = now.getMonth();
+  const pricing = loadPricing();
+  const reservations = loadReservations().filter(r => r.status === 'confirmed');
+  let total = 0;
+  reservations.forEach(res => {
+    const d = new Date(res.checkin + 'T12:00:00');
+    if (d.getFullYear() !== year || d.getMonth() !== month) return;
+    if (res.totalEstimate) {
+      total += res.totalEstimate;
+    } else if (Array.isArray(res.rooms) && res.rooms.length) {
+      total += res.rooms.reduce((s, r) => s + (r.price || 0), 0) * (res.nights || 0);
+    } else {
+      const roomId = getRoomId(res.room);
+      total += (roomId ? (pricing[roomId]?.weekday || 70) : 70) * (res.nights || 0);
+    }
+  });
+  return total;
+}
+
+function renderDashboard() {
+  const reservations = loadReservations();
+  const pendingCount = reservations.filter(r => r.status === 'pending').length;
+  const now = new Date();
+  const confirmedThisMonth = reservations.filter(r => {
+    if (r.status !== 'confirmed') return false;
+    const d = new Date(r.checkin + 'T12:00:00');
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  }).length;
+  const occupancy = calcOccupancy();
+  const revenue = calcRevenue();
+
+  document.getElementById('kpiGrid').innerHTML = `
+    <div class="kpi-card rose">
+      <div class="kpi-label">Demandes à traiter</div>
+      <div class="kpi-value">${pendingCount}</div>
+      <div class="kpi-sub">demande${pendingCount !== 1?'s':''} en attente de réponse</div>
+    </div>
+    <div class="kpi-card sage">
+      <div class="kpi-label">Confirmées ce mois</div>
+      <div class="kpi-value">${confirmedThisMonth}</div>
+      <div class="kpi-sub">réservations confirmées en ${now.toLocaleDateString('fr-FR',{month:'long'})}</div>
+    </div>
+    <div class="kpi-card gold">
+      <div class="kpi-label">Taux d'occupation</div>
+      <div class="kpi-value">${occupancy}%</div>
+      <div class="kpi-sub">des nuitées ce mois (3 chambres)</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Revenu estimé</div>
+      <div class="kpi-value">${revenue}€</div>
+      <div class="kpi-sub">réservations confirmées ce mois</div>
+    </div>
+  `;
+
+  const recent = [...reservations].sort((a,b) => new Date(b.createdAt)-new Date(a.createdAt)).slice(0,3);
+  document.getElementById('recentPanel').innerHTML = recent.length ? recent.map(r => `
+    <div class="mini-res" onclick="openResModal('${escapeHtml(r.id)}')">
+      <div class="mini-avatar">${escapeHtml(initial(r.firstName, r.lastName))}</div>
+      <div>
+        <div class="mini-res-name">${escapeHtml(r.firstName)} ${escapeHtml(r.lastName)}</div>
+        <div class="mini-res-detail">${escapeHtml(getRoomLabel(r))} · ${fmtShortDate(r.checkin)}</div>
+      </div>
+      <span class="status-pill ${pillClass(r.status)}">${pillLabel(r.status)}</span>
+    </div>
+  `).join('') : '<p style="color:var(--text-2);font-size:.85rem;padding:.5rem 0">Aucune demande pour le moment.</p>';
+
+  const todayStr = now.toISOString().split('T')[0];
+  const upcoming = reservations
+    .filter(r => r.status === 'confirmed' && r.checkin >= todayStr)
+    .sort((a,b) => a.checkin.localeCompare(b.checkin))
+    .slice(0, 4);
+
+  document.getElementById('arrivalsPanel').innerHTML = upcoming.length ? `
+    <div class="arrival-list">
+      ${upcoming.map(r => {
+        const d = new Date(r.checkin + 'T12:00:00');
+        return `<div class="arrival-ticket">
+          <div class="arrival-date-block">
+            <div class="arrival-day">${d.getDate()}</div>
+            <div class="arrival-month">${d.toLocaleDateString('fr-FR',{month:'short'})}</div>
+          </div>
+          <div class="arrival-info">
+            <div class="arrival-name">${escapeHtml(r.firstName)} ${escapeHtml(r.lastName)}</div>
+            <div class="arrival-room">${escapeHtml(getRoomLabel(r))} · ${r.nights} nuit${r.nights>1?'s':''}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  ` : '<p style="color:var(--text-2);font-size:.85rem;padding:.5rem 0">Aucune arrivée prochaine confirmée.</p>';
+}
+
+/* ══════════════════════════════════════════════════
+   DEMANDES
+══════════════════════════════════════════════════ */
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.filter === f);
+  });
+  renderDemandes();
+}
+
+function renderDemandes() {
+  const reservations = loadReservations();
+  const query = (document.getElementById('searchInput')?.value || '').toLowerCase();
+  const counts = { pending:0, confirmed:0, refused:0, archived:0, all:0 };
+  reservations.forEach(r => { counts[r.status]++; counts.all++; });
+  ['pending','confirmed','refused','archived','all'].forEach(k => {
+    const el = document.getElementById('fc-' + k);
+    if (el) el.textContent = counts[k] > 0 ? `(${counts[k]})` : '';
+  });
+
+  let list = currentFilter === 'all' ? reservations : reservations.filter(r => r.status === currentFilter);
+  if (query) {
+    list = list.filter(r =>
+      [r.firstName, r.lastName, r.email, r.room, r.message].join(' ').toLowerCase().includes(query)
+    );
+  }
+  list = [...list].sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+  if (!list.length) {
+    document.getElementById('resCards').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">✉</div>
+        <p>Aucune demande ${currentFilter !== 'all' ? 'dans cette catégorie' : ''}.</p>
+      </div>`;
+    return;
+  }
+
+  document.getElementById('resCards').innerHTML = list.map(r => {
+    const actions = buildActions(r);
+    return `<div class="res-card" onclick="openResModal('${escapeHtml(r.id)}')">
+      <div class="res-avatar">${escapeHtml(initial(r.firstName, r.lastName))}</div>
+      <div class="res-main-info">
+        <div class="res-name">
+          ${escapeHtml(r.firstName)} ${escapeHtml(r.lastName)}
+          <span class="status-pill ${pillClass(r.status)}">${pillLabel(r.status)}</span>
+        </div>
+        <div class="res-meta">
+          ${escapeHtml(r.email)}${r.phone ? ' · ' + escapeHtml(r.phone) : ''}<br>
+          Arrivée : <strong>${fmtDate(r.checkin)}</strong> · ${r.nights} nuit${r.nights>1?'s':''} · ${r.guests} pers. · ${escapeHtml(getRoomLabel(r))}
+        </div>
+        ${r.message ? `<div class="res-msg">${escapeHtml(r.message)}</div>` : ''}
+      </div>
+      <div class="res-actions" onclick="event.stopPropagation()">
+        ${actions}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function buildActions(r) {
+  const id = r.id;
+  switch(r.status) {
+    case 'pending': return `
+      <button class="action-btn view" onclick="openResModal('${id}')">Voir</button>
+      <button class="action-btn accept" onclick="updateStatus('${id}','confirmed')">✓ Accepter</button>
+      <button class="action-btn refuse" onclick="updateStatus('${id}','refused')">✕ Refuser</button>`;
+    case 'confirmed': return `
+      <button class="action-btn view" onclick="openResModal('${id}')">Voir</button>
+      <button class="action-btn reopen" onclick="updateStatus('${id}','pending')">Remettre en attente</button>
+      <button class="action-btn archive" onclick="updateStatus('${id}','archived')">Archiver</button>`;
+    case 'refused': return `
+      <button class="action-btn view" onclick="openResModal('${id}')">Voir</button>
+      <button class="action-btn reopen" onclick="updateStatus('${id}','pending')">Reconsidérer</button>
+      <button class="action-btn archive" onclick="updateStatus('${id}','archived')">Archiver</button>`;
+    case 'archived': return `
+      <button class="action-btn view" onclick="openResModal('${id}')">Voir</button>
+      <button class="action-btn reopen" onclick="updateStatus('${id}','pending')">Restaurer</button>
+      <button class="action-btn delete" onclick="deleteRes('${id}')">Supprimer</button>`;
+    default: return '';
+  }
+}
+
+function openGuestMailto(res, newStatus) {
+  const confirmed = newStatus === 'confirmed';
+  const checkout = new Date(res.checkin + 'T12:00:00');
+  checkout.setDate(checkout.getDate() + res.nights);
+
+  const subject = confirmed
+    ? 'Votre réservation est confirmée — Aux Portes d\'Avèze'
+    : 'Aux Portes d\'Avèze — Réponse à votre demande';
+
+  const body = confirmed
+    ? `Bonjour ${res.firstName},\n\nNous avons le plaisir de confirmer votre réservation aux Portes d'Avèze !\n\nChambre(s) : ${getRoomLabel(res)}\nArrivée : ${fmtDate(res.checkin)}\nDépart : ${fmtDate(checkout.toISOString().split('T')[0])}\nDurée : ${res.nights} nuit${res.nights > 1 ? 's' : ''}\nVoyageurs : ${res.guests}${res.totalEstimate ? '\nEstimation : ' + res.totalEstimate + ' €' : ''}\n\nNous avons hâte de vous accueillir ! N'hésitez pas à nous contacter pour toute question.\n\nÀ très bientôt,\nFlorence & Xavier\nAux Portes d'Avèze`
+    : `Bonjour ${res.firstName},\n\nMerci pour votre intérêt pour les Portes d'Avèze.\n\nMalheureusement, nous ne sommes pas en mesure d'honorer votre demande pour les dates souhaitées. N'hésitez pas à nous recontacter pour envisager d'autres dates, nous serons ravis de vous accueillir.\n\nCordialement,\nFlorence & Xavier\nAux Portes d'Avèze`;
+
+  window.open('mailto:' + res.email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body));
+}
+
+async function updateStatus(id, newStatus) {
+  const res = _reservations.find(r => r.id === id);
+  const { error } = await _sb.from('reservations').update({ status:newStatus }).eq('id', id);
+  if (error) { showToast('Erreur lors de la mise à jour.', 'error'); return; }
+  _reservations = _reservations.map(r => r.id === id ? { ...r, status:newStatus } : r);
+  showToast('Statut mis à jour : ' + pillLabel(newStatus), 'success');
+  updateBadge();
+  if (currentPage === 'demandes') renderDemandes();
+  if (currentPage === 'dashboard') renderDashboard();
+  closeModal('resModal');
+  if (res && (newStatus === 'confirmed' || newStatus === 'refused')) {
+    openGuestMailto(res, newStatus);
+  }
+}
+
+async function deleteRes(id) {
+  if (!confirm('Supprimer définitivement cette demande ?')) return;
+  const { error } = await _sb.from('reservations').delete().eq('id', id);
+  if (error) { showToast('Erreur lors de la suppression.', 'error'); return; }
+  _reservations = _reservations.filter(r => r.id !== id);
+  showToast('Demande supprimée.', 'info');
+  updateBadge();
+  renderDemandes();
+  closeModal('resModal');
+}
+
+/* ══════════════════════════════════════════════════
+   MODAL RESERVATION
+══════════════════════════════════════════════════ */
+function openResModal(id) {
+  const r = loadReservations().find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('resModalTitle').textContent = escapeHtml(r.firstName) + ' ' + escapeHtml(r.lastName);
+  document.getElementById('resModalContent').innerHTML = `
+    <div class="modal-grid">
+      <div class="modal-field"><label>Statut</label><div class="modal-field-val"><span class="status-pill ${pillClass(r.status)}">${pillLabel(r.status)}</span></div></div>
+      <div class="modal-field"><label>Reçue le</label><div class="modal-field-val">${fmtDateTime(r.createdAt)}</div></div>
+      <div class="modal-field"><label>E-mail</label><div class="modal-field-val">${escapeHtml(r.email)}</div></div>
+      <div class="modal-field"><label>Téléphone</label><div class="modal-field-val">${escapeHtml(r.phone || '—')}</div></div>
+      <div class="modal-field"><label>Arrivée</label><div class="modal-field-val">${fmtDate(r.checkin)}</div></div>
+      <div class="modal-field"><label>Durée</label><div class="modal-field-val">${r.nights} nuit${r.nights>1?'s':''}</div></div>
+      <div class="modal-field"><label>Voyageurs</label><div class="modal-field-val">${r.guests} personne${r.guests>1?'s':''}</div></div>
+      <div class="modal-field"><label>Chambre${Array.isArray(r.rooms) && r.rooms.length > 1 ? 's' : ''}</label><div class="modal-field-val">${escapeHtml(getRoomLabel(r))}</div></div>
+      ${r.totalEstimate ? `<div class="modal-field"><label>Estimation</label><div class="modal-field-val">${r.totalEstimate} €</div></div>` : ''}
+      ${r.message ? `<div class="modal-field full"><label>Message</label><div class="modal-msg">${escapeHtml(r.message)}</div></div>` : ''}
+    </div>
+  `;
+  document.getElementById('resModalActions').innerHTML = buildActions(r);
+  openModal('resModal');
+}
+
+/* ══════════════════════════════════════════════════
+   CALENDRIER
+══════════════════════════════════════════════════ */
+function changeMonth(d) { calMonth += d; if (calMonth > 11) { calMonth=0; calYear++; } else if (calMonth<0) { calMonth=11; calYear--; } renderCalendar(); }
+function goToday() { calYear=new Date().getFullYear(); calMonth=new Date().getMonth(); renderCalendar(); }
+function setCalRoom(r) {
+  calRoom = r;
+  document.querySelectorAll('.room-tab').forEach(t => t.classList.toggle('active', t.dataset.room === r));
+  renderCalendar();
+}
+
+function buildDayMap(year, month) {
+  const reservations = loadReservations().filter(r => r.status !== 'archived');
+  const blocked = loadBlocked();
+  const map = {};
+  const ensure = (dateStr) => { if (!map[dateStr]) map[dateStr] = {}; };
+
+  reservations.forEach(res => {
+    const roomIds = getRoomIds(res);
+    if (!roomIds.length) return;
+    const start = new Date(res.checkin + 'T12:00:00');
+    for (let i = 0; i < res.nights; i++) {
+      const d = new Date(start); d.setDate(d.getDate() + i);
+      const key = d.toISOString().split('T')[0];
+      ensure(key);
+      roomIds.forEach(roomId => {
+        map[key][roomId] = { status: res.status, name: res.firstName + ' ' + res.lastName, resId: res.id };
+      });
+    }
+  });
+
+  Object.entries(blocked).forEach(([key, val]) => {
+    const [date, roomId] = key.split('|');
+    ensure(date);
+    map[date][roomId] = { status:'blocked', name: val.note || 'Bloqué' };
+  });
+
+  return map;
+}
+
+function renderCalendar() {
+  const months = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+  document.getElementById('calMonthTitle').textContent = months[calMonth] + ' ' + calYear;
+
+  const dayMap = buildDayMap(calYear, calMonth);
+  const today = new Date().toISOString().split('T')[0];
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const startOffset = (firstDay + 6) % 7;
+  const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+  const prevDays = new Date(calYear, calMonth, 0).getDate();
+  const cells = [];
+
+  for (let i = startOffset - 1; i >= 0; i--) {
+    cells.push({ day: prevDays - i, inMonth: false, dateStr: null });
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = calYear + '-' + String(calMonth+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+    cells.push({ day: d, inMonth: true, dateStr: ds });
+  }
+  while (cells.length % 7 !== 0) {
+    cells.push({ day: cells.length - daysInMonth - startOffset + 1, inMonth: false, dateStr: null });
+  }
+
+  const ROOM_IDS = ['glycine','capucine','iris'];
+
+  document.getElementById('calDays').innerHTML = cells.map(cell => {
+    if (!cell.inMonth) return `<div class="cal-day other-month"><div class="cal-day-num">${cell.day}</div></div>`;
+    const ds = cell.dateStr;
+    const dayData = dayMap[ds] || {};
+    const isToday = ds === today;
+    const roomsToShow = calRoom === 'all' ? ROOM_IDS : [calRoom];
+    const allStatuses = roomsToShow.map(r => dayData[r]?.status).filter(Boolean);
+    let dayCls = 'cal-day';
+    if (!cell.inMonth) dayCls += ' other-month';
+    if (isToday) dayCls += ' today';
+    if (allStatuses.includes('blocked') && allStatuses.every(s => s==='blocked')) dayCls += ' day-blocked';
+    else if (allStatuses.includes('pending')) dayCls += ' day-pending';
+    else if (allStatuses.includes('confirmed')) dayCls += ' day-confirmed';
+
+    let inner = '';
+    if (calRoom === 'all') {
+      const dots = ROOM_IDS.map(roomId => {
+        const info = dayData[roomId];
+        if (!info) return '';
+        return `<div class="cal-dot ${roomId}-${info.status}" title="${escapeHtml(roomId.charAt(0).toUpperCase()+roomId.slice(1))}: ${escapeHtml(info.name)}"></div>`;
+      }).join('');
+      inner = `<div class="cal-day-dots">${dots}</div>`;
+    } else {
+      const info = dayData[calRoom];
+      if (info) inner = `<div class="cal-label">${escapeHtml(info.name)}</div>`;
+    }
+
+    return `<div class="${dayCls}" onclick="openCalModal('${ds}')">
+      <div class="cal-day-num">${cell.day}</div>
+      ${inner}
+    </div>`;
+  }).join('');
+}
+
+function openCalModal(dateStr) {
+  const blocked = loadBlocked();
+  const reservations = loadReservations().filter(r => r.status !== 'archived');
+  const ROOMS = [
+    { id:'glycine', label:'Chambre Glycine' },
+    { id:'capucine', label:'Chambre Capucine' },
+    { id:'iris', label:'Chambre Iris' }
+  ];
+  const dayMap = buildDayMap();
+  const dayData = {};
+  reservations.forEach(res => {
+    const roomIds = getRoomIds(res);
+    if (!roomIds.length) return;
+    const start = new Date(res.checkin + 'T12:00:00');
+    for (let i = 0; i < res.nights; i++) {
+      const d = new Date(start); d.setDate(d.getDate() + i);
+      if (d.toISOString().split('T')[0] === dateStr) {
+        roomIds.forEach(roomId => {
+          dayData[roomId] = { status: res.status, name: res.firstName + ' ' + res.lastName, resId: res.id };
+        });
+      }
+    }
+  });
+  ROOMS.forEach(({ id }) => {
+    const bKey = dateStr + '|' + id;
+    if (blocked[bKey]) dayData[id] = { status:'blocked', name: blocked[bKey].note || 'Bloqué' };
+  });
+
+  document.getElementById('calModalTitle').textContent = 'Date du ' + fmtDate(dateStr);
+  document.getElementById('calModalContent').innerHTML = ROOMS.map(({ id, label }) => {
+    const info = dayData[id];
+    let statusTxt = 'Libre';
+    let btnHtml = `<button class="cal-block-btn" onclick="blockDate('${dateStr}','${id}')">Bloquer</button>`;
+    if (info) {
+      if (info.status === 'blocked') {
+        statusTxt = 'Bloqué — ' + escapeHtml(info.name);
+        btnHtml = `<button class="cal-block-btn unblock" onclick="unblockDate('${dateStr}','${id}')">Débloquer</button>`;
+      } else {
+        statusTxt = `<span class="status-pill ${pillClass(info.status)}">${pillLabel(info.status)}</span> ${escapeHtml(info.name)}`;
+        btnHtml = ''; // read-only
+      }
+    }
+    return `<div class="cal-room-row">
+      <div><div class="cal-room-name">${label}</div><div class="cal-room-status">${statusTxt}</div></div>
+      ${btnHtml}
+    </div>`;
+  }).join('');
+  openModal('calModal');
+}
+
+async function blockDate(dateStr, roomId) {
+  const note = prompt('Note (optionnel) :', '') ?? '';
+  const { error } = await _sb.from('blocked_dates').insert({ date:dateStr, room_id:roomId, note:note.trim() });
+  if (error) { showToast('Erreur lors du blocage.', 'error'); return; }
+  _blocked[dateStr + '|' + roomId] = { type:'blocked', note:note.trim() };
+  showToast('Date bloquée.', 'success');
+  closeModal('calModal');
+  renderCalendar();
+}
+async function unblockDate(dateStr, roomId) {
+  const { error } = await _sb.from('blocked_dates').delete().eq('date', dateStr).eq('room_id', roomId);
+  if (error) { showToast('Erreur lors du déblocage.', 'error'); return; }
+  delete _blocked[dateStr + '|' + roomId];
+  showToast('Date débloquée.', 'success');
+  closeModal('calModal');
+  renderCalendar();
+}
+
+/* ══════════════════════════════════════════════════
+   TARIFS
+══════════════════════════════════════════════════ */
+function markDirty() {
+  pricingDirty = true;
+  document.getElementById('saveBar').classList.add('visible');
+}
+
+function renderTarifs() {
+  const pricing = loadPricing();
+  const seasons = loadSeasons();
+  const rules = loadRules();
+  pricingDirty = false;
+  document.getElementById('saveBar').classList.remove('visible');
+
+  document.getElementById('tarifCards').innerHTML = Object.entries(ROOMS_CONFIG).map(([id, cfg]) => `
+    <div class="tarif-edit-card ${id}">
+      <div class="tarif-edit-name">${cfg.label}</div>
+      <div class="tarif-field-row">
+        <div class="tarif-field-label">Prix semaine (€/nuit)</div>
+        <input class="tarif-field-input" type="number" min="0" data-room="${id}" data-key="weekday" value="${pricing[id]?.weekday ?? cfg.weekday}" oninput="markDirty()">
+      </div>
+      <div class="tarif-field-row">
+        <div class="tarif-field-label">Prix week-end (€/nuit)</div>
+        <input class="tarif-field-input" type="number" min="0" data-room="${id}" data-key="weekend" value="${pricing[id]?.weekend ?? cfg.weekend}" oninput="markDirty()">
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('seasonsGrid').innerHTML = seasons.map((s,i) => `
+    <div class="season-card">
+      <div class="season-name">${escapeHtml(s.name)}</div>
+      <div class="tarif-field-row">
+        <div class="tarif-field-label">Dates</div>
+        <input class="tarif-field-input" type="text" data-season="${i}" data-key="dates" value="${escapeHtml(s.dates)}" oninput="markDirty()">
+      </div>
+      <div class="tarif-field-row">
+        <div class="tarif-field-label">Coefficient ×</div>
+        <input class="tarif-field-input" type="number" min="0.5" max="3" step="0.05" data-season="${i}" data-key="modifier" value="${s.modifier}" oninput="markDirty()">
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('rulesGrid').innerHTML = `
+    <div class="tarif-field-row">
+      <div class="tarif-field-label">Séjour minimum (nuits)</div>
+      <input class="tarif-field-input" type="number" min="1" id="rule-minNights" value="${rules.minNights}" oninput="markDirty()">
+    </div>
+    <div class="tarif-field-row">
+      <div class="tarif-field-label">Taxe de séjour (€/nuit/pers.)</div>
+      <input class="tarif-field-input" type="number" min="0" step="0.1" id="rule-taxStay" value="${rules.taxStay}" oninput="markDirty()">
+    </div>
+    <div class="tarif-field-row">
+      <div class="tarif-field-label">Heure de check-in</div>
+      <input class="tarif-field-input" type="time" id="rule-checkin" value="${rules.checkin}" oninput="markDirty()">
+    </div>
+    <div class="tarif-field-row">
+      <div class="tarif-field-label">Heure de check-out</div>
+      <input class="tarif-field-input" type="time" id="rule-checkout" value="${rules.checkout}" oninput="markDirty()">
+    </div>
+  `;
+}
+
+
+async function savePricingPage() {
+  document.querySelectorAll('[data-room]').forEach(el => {
+    const r = el.dataset.room, k = el.dataset.key;
+    if (!_pricing[r]) _pricing[r] = {};
+    _pricing[r][k] = parseFloat(el.value) || 0;
+  });
+  await Promise.all(Object.entries(_pricing).map(([roomId, v]) =>
+    _sb.from('pricing').update({ weekday:v.weekday, weekend:v.weekend }).eq('room_id', roomId)
+  ));
+
+  const seasons = loadSeasons();
+  document.querySelectorAll('[data-season]').forEach(el => {
+    const i = parseInt(el.dataset.season), k = el.dataset.key;
+    if (seasons[i]) seasons[i][k] = k === 'modifier' ? parseFloat(el.value) : el.value;
+  });
+  await saveSeasons(seasons);
+
+  const rules = {};
+  rules.minNights = parseInt(document.getElementById('rule-minNights')?.value) || 2;
+  rules.taxStay = parseFloat(document.getElementById('rule-taxStay')?.value) || 1.5;
+  rules.checkin = document.getElementById('rule-checkin')?.value || '16:00';
+  rules.checkout = document.getElementById('rule-checkout')?.value || '11:00';
+  await saveRules(rules);
+
+  pricingDirty = false;
+  document.getElementById('saveBar').classList.remove('visible');
+  showToast('Tarifs & règles enregistrés.', 'success');
+}
+
+/* ══════════════════════════════════════════════════
+   MODAL HELPERS
+══════════════════════════════════════════════════ */
+function openModal(id) {
+  const overlay = document.getElementById(id);
+  overlay.classList.add('open');
+  overlay.addEventListener('click', function onBg(e) {
+    if (e.target === overlay) { closeModal(id); overlay.removeEventListener('click', onBg); }
+  });
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+/* ══════════════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════════════ */
+function showToast(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  document.getElementById('toastContainer').appendChild(el);
+  requestAnimationFrame(() => { requestAnimationFrame(() => el.classList.add('show')); });
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 300);
+  }, 3500);
+}
+
+/* ══════════════════════════════════════════════════
+   LOGIN WIRING
+══════════════════════════════════════════════════ */
+document.getElementById('loginBtn').addEventListener('click', login);
+document.getElementById('loginPass').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+document.getElementById('loginUser').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('loginPass').focus(); });
+
+/* ══════════════════════════════════════════════════
+   KEYBOARD CLOSE MODALS
+══════════════════════════════════════════════════ */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ['resModal','calModal'].forEach(id => {
+      if (document.getElementById(id).classList.contains('open')) closeModal(id);
+    });
+  }
+});
+
+/* ══════════════════════════════════════════════════
+   BOOT
+══════════════════════════════════════════════════ */
+checkAuth();
+</script>
+</body>
+</html>
